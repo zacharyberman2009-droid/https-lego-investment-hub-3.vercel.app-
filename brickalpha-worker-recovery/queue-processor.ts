@@ -10,7 +10,7 @@ export async function runResearchBatch(db:SupabaseClient,owner:string,retry=fals
       let sources=result.sources;
       const quote=async()=>await db.rpc(sources[0]?.fallbackEstimate===true?"brickalpha_fallback_quote":"brickalpha_weighted_quote",{p_sources:sources,p_condition:item.condition,p_set:item.setNumber});
       let {data:market,error:policyError}=await quote();
-      if(policyError && sources[0]?.fallbackEstimate!==true){
+      if(policyError && /evidence unavailable|Insufficient matching sales/.test(policyError.message) && sources[0]?.fallbackEstimate!==true){
         const fallback=chooseFallback(sources,item.setNumber.replace(/-1$/,""),item.condition);
         if(fallback){sources=[fallback];({data:market,error:policyError}=await quote());}
       }
@@ -19,6 +19,7 @@ export async function runResearchBatch(db:SupabaseClient,owner:string,retry=fals
         throw new Error(`${policyError.message}${evidence ? ` (${evidence})` : ""}`);
       }
       if(typeof market!=="number"||!Number.isFinite(market)||market<=0)throw new Error("Pricing policy could not calculate a valid market price");
+      if(sources[0]?.fallbackEstimate===true && item.currentMarket>0 && (market/item.currentMarket<0.60 || market/item.currentMarket>1.60))throw new Error("Large estimate change requires review");
       const {data,error}=await db.rpc("brick_alpha_queue",{p_action:"complete",p_owner_id:owner,p_payload:{id:item.id,version:item.version,condition:item.condition,market:market,sources,leaseToken:item.leaseToken}});
       if(error)throw new Error(error.message);
       return {id:item.id,setNumber:item.setNumber,status:"complete",market:data.market};

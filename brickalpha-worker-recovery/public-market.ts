@@ -197,6 +197,7 @@ export async function researchMarket(item: ResearchItem) {
   bl.detail+=" Missing non-eBay weights normalized. eBay at most 10%.";
   return {sources};
   } catch (error) {
+    if(!(error instanceof Error) || !error.message.startsWith("Source unavailable:"))throw error;
     const fallback=chooseFallback(sources, number, item.condition, ref, fetchedAt);
     if(fallback)return {sources:[fallback]};
     throw error;
@@ -207,11 +208,11 @@ export async function researchMarket(item: ResearchItem) {
 /** A provisional quote uses one matching source and is always labeled as estimated. */
 export function chooseFallback(sources:MarketSource[],number:string,condition:Condition,reference?:MarketSource,fetchedAt?:string):MarketSource|undefined {
   const candidates=[...sources];
-  if(reference && !candidates.includes(reference))candidates.push({...reference,setNumber:number,policyBucket:condition==="Used Complete"?"used_benchmark":"sealed_benchmark"});
+  if(reference && !reference.policyBucket)candidates.push({...reference,setNumber:number,policyBucket:condition==="Used Complete"?"used_benchmark":"sealed_benchmark"});
   const priority=["bricklink_sold","used_benchmark","sealed_benchmark","brickeconomy","ebay_all_channels"];
   for(const bucket of priority){
     const s=candidates.find(x=>x.policyBucket===bucket && x.condition===condition && Number.isFinite(x.value) && x.value>0 && x.value<=100000 && (bucket!=="ebay_all_channels" || (Array.isArray(x.comps) && x.comps.length>=3)));
-    if(s)return {...s,setNumber:number,fetchedAt:s.fetchedAt||fetchedAt,fallbackEstimate:true,label:"Provisional estimate",detail:"Single-source provisional estimate. "+(s.detail||"")+" Further research is needed for a verified valuation."};
+    if(s)return {...s,setNumber:number,fetchedAt:s.fetchedAt||fetchedAt,fallbackEstimate:true,label:"Provisional estimate",detail:"Single-source provisional estimate. "+(bucket==="used_benchmark"?"Used benchmark. Completeness is unspecified. ":bucket==="ebay_all_channels"?"Based on matching completed sales. ":"")+"Further research is needed for a verified valuation."};
   }
   return undefined;
 }

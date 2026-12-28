@@ -22,18 +22,11 @@ Deno.serve(async(req:Request)=>{
    const owners=[...new Set((rows||[]).map(row=>row.owner_id as string))];
    if(body.dryRun)return json({ok:true,dryRun:true,collections:owners.length});
    let attempted=0,processed=0;
-   // Short batches finish inside the edge runtime limit. A saved lease recovers interrupted runs.
-   const deadline=Date.now()+18000;
-   // Round-robin bounded batches keep the queue moving after the browser closes.
-   // The database lease remains the authority for concurrent invocations.
-   const active=new Set(owners);
-   while(active.size&&Date.now()<deadline){
-     for(const owner of [...active]){
-       if(Date.now()>=deadline)break;
-       const result=await runResearchBatch(db,owner,false,2);
-       attempted+=result.attempted;processed+=result.processed;
-       if(result.attempted<2)active.delete(owner);
-     }
+   // One bounded claim per invocation. Chain through the existing scheduler.
+   for(const owner of owners){
+     const result=await runResearchBatch(db,owner,false,2);
+     attempted+=result.attempted;processed+=result.processed;
+     if(attempted>0)break;
    }
    const {error:saveError}=await db.rpc("brickalpha_worker_record",{p_error:null});
    if(saveError)throw new Error(saveError.message);
