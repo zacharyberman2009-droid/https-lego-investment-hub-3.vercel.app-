@@ -4,7 +4,7 @@ import { researchMarket, chooseFallback, type ResearchItem } from "./public-mark
 export async function runResearchBatch(db:SupabaseClient,owner:string,retry=false,limit=2){
   const {data:claim,error:claimError}=await db.rpc("claim_price_refresh",{p_limit:limit,p_retry:retry,p_owner_id:owner});
   if(claimError)throw new Error(claimError.message);
-  const outcomes=await Promise.all((claim.items as ResearchItem[]).map(async item=>{
+  const processItem=async (item:ResearchItem)=>{
     try{
       const result=await researchMarket(item);
       let sources=result.sources;
@@ -28,7 +28,12 @@ export async function runResearchBatch(db:SupabaseClient,owner:string,retry=fals
       if(error)throw new Error(`Could not save research status: ${error.message}`);
       return {id:item.id,setNumber:item.setNumber,status:data.recorded?"deferred":"superseded",error:message};
     }
-  }));
+  };
+  const items=claim.items as ResearchItem[];
+  const outcomes=[];
+  for(let i=0;i<items.length;i+=2){
+    outcomes.push(...await Promise.all(items.slice(i,i+2).map(processItem)));
+  }
   // wake_worker checks current eligibility atomically. Avoid downloading the entire queue after every batch.
   return {attempted:outcomes.length,processed:outcomes.filter(x=>x.status==="complete").length};
 }
