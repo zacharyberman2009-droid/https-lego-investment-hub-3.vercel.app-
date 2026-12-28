@@ -32,8 +32,8 @@ export async function runResearchBatch(db:SupabaseClient,owner:string,retry=fals
   };
   const items=claim.items as ResearchItem[];
   const outcomes=[];
-  for(let i=0;i<items.length;i+=2){
-    outcomes.push(...await Promise.all(items.slice(i,i+2).map(processItem)));
+  for(let i=0;i<items.length;i+=4){
+    outcomes.push(...await Promise.all(items.slice(i,i+4).map(processItem)));
   }
   // wake_worker checks current eligibility atomically. Avoid downloading the entire queue after every batch.
   return {attempted:outcomes.length,processed:outcomes.filter(x=>x.status==="complete").length};

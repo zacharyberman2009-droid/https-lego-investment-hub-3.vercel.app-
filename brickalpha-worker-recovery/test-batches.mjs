@@ -21,8 +21,8 @@ const research=async item=>{
 const run=new Function('researchMarket',code+'\nreturn runResearchBatch;')(research);
 const db={rpc:async(name,p)=>{
   if(name==='claim_price_refresh'){
-    assert.equal(p.p_limit,2);assert.equal(p.p_retry,false);
-    return {data:{items:jobs.splice(0,2)}};
+    assert.equal(p.p_limit,4);assert.equal(p.p_retry,false);
+    return {data:{items:jobs.splice(0,4)}};
   }
   if(name==='brickalpha_weighted_quote'||name==='brickalpha_fallback_quote'){
     calls.push(name);
@@ -39,9 +39,9 @@ const db={rpc:async(name,p)=>{
   }
   throw Error(name);
 }};
-for(let i=0;i<4;i++)assert.equal((await run(db,'owner',false,2)).attempted,2);
-assert.deepEqual(await run(db,'owner',false,2),{attempted:0,processed:0});
-assert.equal(peak,2);
+for(let i=0;i<2;i++)assert.equal((await run(db,'owner',false,4)).attempted,4);
+assert.deepEqual(await run(db,'owner',false,4),{attempted:0,processed:0});
+assert.equal(peak,4);
 assert.deepEqual(completed.sort(),['0','1','6','7']);
 assert.deepEqual(failed.sort(),[['2',true],['3',false],['4',false],['5',false]]);
 assert.equal(calls.filter(c=>c==='brickalpha_fallback_quote').length,2);

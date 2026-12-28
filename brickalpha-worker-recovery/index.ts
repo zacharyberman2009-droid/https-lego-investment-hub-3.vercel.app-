@@ -24,7 +24,7 @@ Deno.serve(async(req:Request)=>{
    let attempted=0,processed=0;
    // One bounded claim per invocation. Chain through the existing scheduler.
    for(const owner of owners){
-     const result=await runResearchBatch(db,owner,false,2);
+     const result=await runResearchBatch(db,owner,false,4);
      attempted+=result.attempted;processed+=result.processed;
      if(attempted>0)break;
    }
