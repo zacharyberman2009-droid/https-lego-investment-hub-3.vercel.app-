@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+const src=readFileSync(new URL('./public-market.ts',import.meta.url),'utf8');
+const fn=stripTypeScriptTypes(src.slice(src.indexOf('export function chooseFallback')), {mode:'strip'});
+const chooseFallback=(await import('data:text/javascript;base64,'+Buffer.from(fn).toString('base64'))).chooseFallback;
+const base={condition:'New/Sealed',observedCondition:'New/Sealed',value:125,setNumber:'10283',fetchedAt:new Date().toISOString()};
+const be={...base,policyBucket:'brickeconomy',kind:'estimate'};
+const eb={...base,policyBucket:'ebay_all_channels',kind:'sold',comps:[1,2,3]};
+assert.equal(chooseFallback([be],'10283','New/Sealed').fallbackEstimate,true);
+assert.equal(chooseFallback([eb],'10283','New/Sealed').value,125);
+assert.equal(chooseFallback([{...eb,comps:[1]}],'10283','New/Sealed'),undefined);
+assert.equal(chooseFallback([be],'10283','Used Complete'),undefined);
+assert.equal(chooseFallback([{...be,value:NaN}],'10283','New/Sealed'),undefined);
+assert.equal(chooseFallback([],'10283','New/Sealed'),undefined);
+console.log('6 fallback tests passed');
